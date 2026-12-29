@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provably Fair Archive Auditor — Verify 100,000 Stake &amp; BC.Game Bets Locally</title>
+<meta name="description" content="Free, 100% local provably fair archive auditor. Drop a Stake Originals, BC.Game crash hash-chain or generic JSON/CSV/.gz/.zip bet archive and recompute every HMAC-SHA256 outcome, check every payout, run chi-square / KS / runs / RTP variance tests and export an audit certificate — nothing is uploaded.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#0a0f14">
+<link rel="canonical" href="https://cryptogambling.best/tools/provably-fair-archive-auditor/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="cryptogambling.best">
+<meta property="og:url" content="https://cryptogambling.best/tools/provably-fair-archive-auditor/">
+<meta property="og:title" content="Provably Fair Archive Auditor — Verify 100,000 Stake &amp; BC.Game Bets Locally">
+<meta property="og:description" content="Drop your 100,000-bet archive. Recompute every HMAC-SHA256 outcome, check every payout, test the RNG and export a cryptographic audit certificate — in your browser, without uploading your seeds.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Provably Fair Archive Auditor — Free Local Bet Archive Audit">
+<meta name="twitter:description" content="100% client-side provably fair audit: every outcome and payout recomputed, chi-square / KS / runs / RTP tests, forensic ledger, certificate JSON, printable report. No upload.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'none'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1218'/%3E%3Cpath d='M32 10l16 6v12c0 10-6.8 17.6-16 21-9.2-3.4-16-11-16-21V16l16-6z' fill='none' stroke='%2334e39b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 32l6 6 11-12' fill='none' stroke='%2334e39b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<!--
+  Privacy guard: wraps fetch / XMLHttpRequest / sendBeacon / WebSocket / EventSource
+  BEFORE any app code runs, so the "100% Local — 0 bytes uploaded · net calls: 0"
+  badge can prove this tab makes zero outbound requests. The same counter is
+  used by the QA suite.
+-->
+<script>
+(function () {
+  window.__pfaErrors = [];
+  try { var _ce = console.error.bind(console); console.error = function () { try { window.__pfaErrors.push('console: ' + Array.prototype.slice.call(arguments).map(String).join(' ')); } catch (x) {} return _ce.apply(console, arguments); }; } catch (x) {}
+  window.addEventListener('error', function (e) { try { window.__pfaErrors.push(String(e.message || e.error) + ' @ ' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno); } catch (x) {} });
+  window.addEventListener('unhandledrejection', function (e) { try { window.__pfaErrors.push('rejection: ' + String((e.reason && e.reason.message) || e.reason)); } catch (x) {} });
+  var s = window.__pfaNet = { calls: 0, bytes: 0, urls: [] };
+  function note(url, bytes) {
+    s.calls++; s.bytes += (bytes || 0);
+    if (s.urls.length < 20) s.urls.push(String(url || '').slice(0, 200));
+    try { document.dispatchEvent(new CustomEvent('pfa-net')); } catch (e) {}
+  }
+  try {
+    if (window.fetch) {
+      var of = window.fetch;
+      window.fetch = function (input, init) {
+        var u = (typeof input === 'string') ? input : ((input && input.url) || '');
+        var b = 0;
+        try { if (init && init.body != null) b = (typeof init.body === 'string') ? init.body.length : (init.body.size || init.body.byteLength || 0); } catch (e) {}
+        note(u, b);
+        return of.apply(this, arguments);
+      };
+    }
+    if (window.XMLHttpRequest) {
+      var XP = XMLHttpRequest.prototype, op = XP.open, se = XP.send;
+      XP.open = function (m, u) { this.__pfaUrl = u; return op.apply(this, arguments); };
+      XP.send = function (body) {
+        var b = 0;
+        try { if (body != null) b = (typeof body === 'string') ? body.length : (body.size || body.byteLength || 0); } catch (e) {}
+        note(this.__pfaUrl || '', b);
+        return se.apply(this, arguments);
+      };
+    }
+    if (navigator.sendBeacon) {
+      var osb = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = function (u, d) { note(u, (d && (d.size || d.byteLength)) || 0); return osb(u, d); };
+    }
+    if (window.WebSocket) {
+      var OW = window.WebSocket;
+      var PW = function (u, p) { note('ws:' + u, 0); return new OW(u, p); };
+      PW.prototype = OW.prototype; PW.CONNECTING = OW.CONNECTING; PW.OPEN = OW.OPEN; PW.CLOSING = OW.CLOSING; PW.CLOSED = OW.CLOSED;
+      window.WebSocket = PW;
+    }
+    if (window.EventSource) {
+      var OE = window.EventSource;
+      var PE = function (u, c) { note('sse:' + u, 0); return new OE(u, c); };
+      PE.prototype = OE.prototype;
+      window.EventSource = PE;
+    }
+  } catch (e) {}
+  window.__pfaNetCalls = function () { return s.calls; };
+})();
+</script>
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Provably Fair Archive Auditor",
+  "url": "https://cryptogambling.best/tools/provably-fair-archive-auditor/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any modern browser",
+  "description": "100% local provably fair bet archive auditor. Recomputes HMAC-SHA256 outcomes for Stake Originals, crash hash chains and generic CSV/JSON exports, audits payouts, runs RNG statistics and exports a cryptographic audit certificate.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://opensource.org/licenses/MIT",
+  "codeRepository": "https://github.com/Kuldar-K/provably-fair-archive-auditor",
+  "sameAs": "https://github.com/Kuldar-K/provably-fair-archive-auditor",
+  "featureList": [
+    "Stake Originals JSON / JSON.GZ bet archive verification",
+    "BC.Game-style reverse SHA-256 crash hash chain verification",
+    "Generic CSV / JSON / JSONL auto-detect with interactive column mapper",
+    "Pure-JS SHA-256, HMAC-SHA256 and HMAC-SHA512 in a Web Worker",
+    "Per-bet outcome and payout recomputation for Dice, Limbo, Plinko, Mines, Keno, Wheel, Crash",
+    "Nonce continuity, duplicate and gap detection per seed pair",
+    "Chi-square, Kolmogorov-Smirnov, Wald-Wolfowitz runs and autocorrelation RNG tests",
+    "RTP and variance Z-score audit with two-tailed p-value",
+    "Manual seed-pair range scanner up to 100,000 nonces",
+    "Cryptographic audit certificate JSON, CSV exports and printable forensic report",
+    "IndexedDB local persistence with wipe control",
+    "100% client-side, zero upload, strict connect-src none CSP"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Is this provably fair archive auditor really free and private?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The page is a static bundle with no backend. A Content-Security-Policy with connect-src none blocks network requests, and fetch, XHR, sendBeacon, WebSocket and EventSource are wrapped before the app loads so you can watch the live counter stay at 0 bytes uploaded and 0 net calls. Your seeds and bet archive never leave the tab." } },
+    { "@type": "Question", "name": "Which casino bet archives and formats are supported?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Stake Originals bet archives as .json or .json.gz (top-level fields plus data.state), BC.Game-style crash hash chains (reverse SHA-256 chain plus salted HMAC), and generic CSV, JSON or JSONL exports from Roobet, Rainbet, Rollbit, Shuffle, Primedice and similar sites. Unrecognized columns open an interactive field mapper. ZIP and GZIP containers are unpacked locally." } },
+    { "@type": "Question", "name": "What does 100% verified actually prove?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It proves that every recomputed outcome and payout follows from the revealed server seed, client seed, nonce and game parameters, and that SHA-256 of the server seed equals the published commitment. It does not prove the operator generated the seed honestly before you played, that your account statement is complete, or that a statistically unusual session was caused by manipulation." } },
+    { "@type": "Question", "name": "How do I export my Stake bet archive with seeds?",
+      "acceptedAnswer": { "@type": "Answer", "text": "In Stake open the bet history or transactions page, choose the date range and export the bet archive. Then open Fairness, rotate your seed pair so the server seed is revealed, and make sure your archive includes serverSeed, serverSeedHashed, clientSeed, nonce, amount, payout, payoutMultiplier and game state. Drop the .json or .json.gz file here." } },
+    { "@type": "Question", "name": "How does the BC.Game crash hash chain check work?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Each crash round publishes a hash. Rounds are generated from a secret seed where hash(n) equals SHA-256 of the previous hash, and published newest first. The auditor checks that SHA-256(prevHash) equals the current round hash for every round, then recomputes the crash point from HMAC-SHA256(salt, hash) using the documented survival curve and compares it with the recorded multiplier and payout." } },
+    { "@type": "Question", "name": "My archive has bets but no server seed or nonce. What can I do?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Those bets are labelled Unrevealed Seed and excluded from verification until the operator rotates the seed and publishes it. You can still audit the RNG and game outcomes with the seed-pair range scanner tab by pasting a revealed serverSeed, clientSeed, nonce range and game parameters to test up to 100,000 nonces without any archive file." } },
+    { "@type": "Question", "name": "Which games are recomputed exactly?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Stake-style Dice, Limbo, Plinko with 8 to 16 rows and low, medium or high risk, Mines with 1 to 24 mines using a 25 tile Fisher-Yates shuffle, Keno drawing 10 numbers from 1 to 40 with classic, low, medium and high pay tables, Wheel with 10 to 50 segments, and Crash or Slide using salted HMAC crash points. Slot games are labelled Unsupported Game instead of being guessed." } },
+    { "@type": "Question", "name": "Does a chi-square p-value below 0.05 prove the casino cheated?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. A fair RNG fails a 5 percent test about one time in twenty, and running several tests on several games multiplies false positives. The auditor reports exact p-values and effect sizes rather than pass or fail so you can judge evidence. Statistics describe the sample; cryptographic mismatches are the hard evidence of tampering." } },
+    { "@type": "Question", "name": "How many bets can the auditor process locally?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The manual seed-pair scanner is capped at 100,000 nonces per run. Archive audits use a pure-JS Web Worker with a cached HMAC midstate and process about 100,000 mixed-game bets per second on a typical laptop, so 100,000 bets finish in roughly one second and larger archives stream through the parser without uploading anything. IndexedDB auto-save is skipped above 25,000 bets to stay within browser storage quotas." } },
+    { "@type": "Question", "name": "Can I share the audit certificate without leaking my seeds?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The certificate JSON deliberately includes only the server seed hash commitment, client seed, nonces, computed outcomes, p-values and flagged bets. Raw server seeds are excluded from every export and from the printable forensic report. File SHA-256 digests let anyone confirm which archive was audited without seeing its contents." } }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "How to audit a provably fair bet archive locally",
+  "step": [
+    { "@type": "HowToStep", "name": "Download your bet archive", "text": "Export your bet history from Stake, BC.Game or another crypto casino as JSON, JSONL, CSV, GZ or ZIP, keeping game state, amount, payout, nonce and seed fields." },
+    { "@type": "HowToStep", "name": "Reveal and attach seed fields", "text": "Rotate your seed pair so the server seed is revealed, and include serverSeed, serverSeedHashed, clientSeed and nonce for each epoch. Unrevealed bets are labelled and skipped." },
+    { "@type": "HowToStep", "name": "Drop the files into the auditor", "text": "Drag one or more archives onto the drop zone. Parsers auto-detect Stake Originals JSON, crash hash chains and generic CSV or JSON, and ask for a column mapping only when needed." },
+    { "@type": "HowToStep", "name": "Recompute every outcome locally", "text": "The Web Worker verifies each seed commitment, recomputes HMAC-SHA256 bytes and game outcomes, and rechecks every payout against the published multiplier table." },
+    { "@type": "HowToStep", "name": "Review the verdict and forensic ledger", "text": "Read the verdict banner, KPI grid, RNG p-values and seed pair continuity table, then filter anomalies and click any bet to see the raw HMAC bytes and byte-to-float math." },
+    { "@type": "HowToStep", "name": "Export the audit certificate or print the report", "text": "Download the certificate JSON, the full or anomalies-only verification CSV, or use the print report for a clean forensic audit document without server seeds." }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="pfa-root" id="pfa-root" data-theme="dark">
+
+<header class="pfa-header">
+  <div class="pfa-wrap pfa-header-in">
+    <a class="pfa-logo" href="#pfa-top" aria-label="Provably Fair Archive Auditor home">
+      <span class="pfa-logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="26" height="26" focusable="false" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="currentColor" opacity="0.12"/>
+          <path d="M20 7l10 3.8v7.6c0 6.4-4.3 11.2-10 13.3-5.7-2.1-10-6.9-10-13.3v-7.6L20 7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M15.5 20.2l3.4 3.4 6-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="pfa-logo-text">PF<span>Archive Auditor</span></span>
+    </a>
+    <nav class="pfa-nav" aria-label="Page sections">
+      <a href="#pfa-workspace">Auditor</a>
+      <a href="#pfa-scanner">Seed scanner</a>
+      <a href="#pfa-method">Method</a>
+      <a href="#pfa-export-guide">Export guide</a>
+      <a href="#pfa-faq">FAQ</a>
+    </nav>
+    <div class="pfa-header-actions">
+      <a class="pfa-source" href="https://github.com/Kuldar-K/provably-fair-archive-auditor" target="_blank" rel="noopener noreferrer" aria-label="MIT source code on GitHub (opens in a new tab)">MIT source <span aria-hidden="true">↗</span></a>
+      <button type="button" class="pfa-privacy" id="pfa-privacyBadge" title="Every calculation runs in this tab. fetch / XHR calls are counted live — expected value is 0." aria-live="polite">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5l8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 12l2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="pfa-privacy-text">100% Local — <b id="pfa-netBytes">0</b> bytes uploaded · net calls: <b id="pfa-netCalls">0</b></span>
+      </button>
+      <button type="button" class="pfa-icon-btn" id="pfa-themeBtn" aria-label="Switch to light theme" aria-pressed="false" title="Toggle dark / light theme">
+        <svg class="pfa-ico-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="pfa-ico-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="pfa-top">
+
+  <!-- ================= HERO ================= -->
+  <section class="pfa-hero">
+    <div class="pfa-wrap pfa-hero-grid">
+      <div class="pfa-hero-copy">
+        <p class="pfa-eyebrow">Provably fair archive auditor · 100% local</p>
+        <h1>Drop your 100,000-bet archive.<br><span>Recompute every HMAC, every payout, every RNG test.</span></h1>
+        <p class="pfa-lead">Stake Originals, BC.Game crash chains or any CSV/JSON export. Every seed commitment, outcome and payout is recomputed in your browser with pure-JS SHA-256 and HMAC — then graded by chi-square, Kolmogorov-Smirnov, runs, autocorrelation and an RTP variance Z-score. <strong>Your seeds never leave the tab.</strong></p>
+        <div class="pfa-hero-cta">
+          <button type="button" class="pfa-btn pfa-btn-primary" id="pfa-sampleCleanBtn">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Load 10,200-bet clean archive
+          </button>
+          <button type="button" class="pfa-btn pfa-btn-ghost" id="pfa-sampleAnomalyBtn">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5M12 17v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Load demo with injected anomalies
+          </button>
+        </div>
+        <p class="pfa-hero-note">Both samples are generated as real Stake JSON, a generic CSV and a crash hash-chain JSON, then fed through the real parsers. The anomaly demo injects 1 broken seed commitment, 3 tampered outcomes, 2 underpaid payouts and 1 nonce gap — plus an unrevealed seed pair.</p>
+        <ul class="pfa-chips" aria-label="Capabilities">
+          <li>0 bytes uploaded</li>
+          <li>Web Worker</li>
+          <li>100,000-nonce scanner</li>
+          <li>Audit certificate JSON</li>
+          <li>IndexedDB local save</li>
+          <li>MIT · zero dependencies</li>
+        </ul>
+      </div>
+      <aside class="pfa-hero-card" aria-label="What gets verified">
+        <div class="pfa-hero-card-head">
+          <span class="pfa-dot"></span> Three verification layers
+        </div>
+        <ol class="pfa-layers">
+          <li><b>Cryptographic integrity</b><span>SHA-256(serverSeed) equals the published commitment. HMAC-SHA256 bytes → cursor float → exact game outcome for every bet. Nonce gaps, duplicates and chain breaks surfaced.</span></li>
+          <li><b>Payout &amp; house edge</b><span>Every verified bet's payout is recomputed from the published multiplier table; mismatches beyond 1e-6 flag underpayment or overpayment with a running delta.</span></li>
+          <li><b>RNG &amp; variance</b><span>Chi-square on 10 and 20 bins, KS D-statistic, runs test, lag-1 autocorrelation, and an RTP Z-score with two-tailed p-value.</span></li>
+        </ol>
+        <div class="pfa-hero-card-foot">
+          <span><b>Pure-JS crypto</b> SHA-256 · HMAC-SHA256 · HMAC-SHA512</span>
+          <span><b>Bit-checked</b> against node:crypto</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= WORKSPACE ================= -->
+  <section class="pfa-workspace" id="pfa-workspace">
+    <div class="pfa-wrap">
+      <div class="pfa-tabs" role="tablist" aria-label="Audit mode">
+        <button type="button" class="pfa-tab is-active" id="pfa-tabAudit" role="tab" aria-selected="true" aria-controls="pfa-auditPanel">Archive audit</button>
+        <button type="button" class="pfa-tab" id="pfa-tabScan" role="tab" aria-selected="false" aria-controls="pfa-scanPanel">Seed-pair range scanner</button>
+      </div>
+
+      <!-- ---------- AUDIT PANEL ---------- -->
+      <div class="pfa-panel" id="pfa-auditPanel" role="tabpanel" aria-labelledby="pfa-tabAudit">
+
+        <div class="pfa-drop-card">
+          <div class="pfa-dropzone" id="pfa-dropzone" tabindex="0" role="button" aria-label="Drop bet archive files here or click to choose files">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 16V4m0 0l-4.5 4.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            <div>
+              <strong>Drop bet archives here or click to choose files</strong>
+              <span>Stake JSON / JSON.GZ · BC.Game crash chain · CSV / JSONL / NDJSON · .gz / .zip · UTF-8 with or without BOM · multiple files dedupe strictly</span>
+            </div>
+            <label class="pfa-btn pfa-btn-small" for="pfa-fileInput">Choose files</label>
+            <input type="file" id="pfa-fileInput" accept=".json,.jsonl,.ndjson,.csv,.tsv,.gz,.zip,.txt" multiple hidden>
+          </div>
+          <div class="pfa-import-summary" id="pfa-importSummary" aria-live="polite"></div>
+        </div>
+
+        <div class="pfa-busy" id="pfa-busy" hidden><span class="pfa-spinner" aria-hidden="true"></span><span id="pfa-busyText">Working locally…</span></div>
+
+        <div class="pfa-verdict" id="pfa-verdict" data-state="empty">
+          <div class="pfa-verdict-icon" id="pfa-verdictIcon" aria-hidden="true">◇</div>
+          <div class="pfa-verdict-copy">
+            <h2 id="pfa-verdictTitle">No archive audited yet</h2>
+            <p id="pfa-verdictDetail">Load the clean 10,200-bet sample or drop your own archive. Nothing leaves this tab.</p>
+          </div>
+          <div class="pfa-verdict-meta" id="pfa-verdictMeta"></div>
+        </div>
+
+        <div class="pfa-kpis" aria-label="Audit key results">
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Verified bets</span><b id="pfa-kpiVerified">—</b><span class="pfa-kpi-sub" id="pfa-kpiVerifiedSub">awaiting archive</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Mismatches</span><b id="pfa-kpiMismatch">—</b><span class="pfa-kpi-sub" id="pfa-kpiMismatchSub">outcome · payout · seed hash</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Seed pairs verified</span><b id="pfa-kpiPairs">—</b><span class="pfa-kpi-sub" id="pfa-kpiPairsSub">commitment + outcomes + payouts</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Actual vs expected RTP</span><b id="pfa-kpiRtp">—</b><span class="pfa-kpi-sub" id="pfa-kpiRtpSub">verified bets only</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Chi-square p (20 bins)</span><b id="pfa-kpiChi">—</b><span class="pfa-kpi-sub" id="pfa-kpiChiSub">uniformity of [0,1) floats</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Runs test p</span><b id="pfa-kpiRuns">—</b><span class="pfa-kpi-sub" id="pfa-kpiRunsSub">independence above/below 0.5</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">Total payout delta</span><b id="pfa-kpiDelta">—</b><span class="pfa-kpi-sub" id="pfa-kpiDeltaSub">recorded − expected on flagged bets</span></div>
+          <div class="pfa-kpi"><span class="pfa-kpi-label">RTP variance verdict</span><b id="pfa-kpiVariance">—</b><span class="pfa-kpi-sub" id="pfa-kpiVarianceSub">Z-score and two-tailed p</span></div>
+        </div>
+
+        <div class="pfa-chart-grid">
+          <figure class="pfa-card pfa-chart-card">
+            <figcaption><b>Uniform float distribution</b><span>20 equal bins · flat line = expected count</span></figcaption>
+            <div class="pfa-svg-wrap" id="pfa-chartHist"></div>
+          </figure>
+          <figure class="pfa-card pfa-chart-card">
+            <figcaption><b>Cumulative profit vs expected</b><span>verified bets · shaded ±2σ variance band</span></figcaption>
+            <div class="pfa-svg-wrap" id="pfa-chartEquity"></div>
+          </figure>
+          <figure class="pfa-card pfa-chart-card pfa-chart-games">
+            <figcaption><b>Per-game breakdown</b><span>bet share · red = has flagged bets</span></figcaption>
+            <div class="pfa-svg-wrap" id="pfa-chartGames"></div>
+          </figure>
+        </div>
+
+        <div class="pfa-card">
+          <div class="pfa-card-head">
+            <h3>Statistical RNG &amp; variance audit</h3>
+            <span class="pfa-muted">floats recomputed from revealed seeds for every supported bet</span>
+          </div>
+          <div class="pfa-stat-grid">
+            <div class="pfa-stat" id="pfa-statChi"><span class="pfa-stat-k">Chi-square (10 bins)</span><b>—</b><span class="pfa-stat-v">—</span></div>
+            <div class="pfa-stat" id="pfa-statChi20"><span class="pfa-stat-k">Chi-square (20 bins)</span><b>—</b><span class="pfa-stat-v">—</span></div>
+            <div class="pfa-stat" id="pfa-statKS"><span class="pfa-stat-k">Kolmogorov-Smirnov</span><b>—</b><span class="pfa-stat-v">—</span></div>
+            <div class="pfa-stat" id="pfa-statRuns"><span class="pfa-stat-k">Wald-Wolfowitz runs</span><b>—</b><span class="pfa-stat-v">—</span></div>
+            <div class="pfa-stat" id="pfa-statAc"><span class="pfa-stat-k">Lag-1 autocorrelation</span><b>—</b><span class="pfa-stat-v">—</span></div>
+            <div class="pfa-stat" id="pfa-statRtp"><span class="pfa-stat-k">RTP variance Z-score</span><b>—</b><span class="pfa-stat-v">—</span></div>
+          </div>
+        </div>
+
+        <div class="pfa-card">
+          <div class="pfa-card-head">
+            <h3>Per-game audit</h3>
+            <span class="pfa-muted">recorded payouts vs recomputed theoretical RTP</span>
+          </div>
+          <div class="pfa-table-wrap">
+            <table class="pfa-table" aria-label="Per game audit results">
+              <thead><tr><th>Game</th><th>Bets</th><th>Verified</th><th>Flagged</th><th>Wagered</th><th>Returned</th><th>Actual RTP</th><th>Theoretical RTP</th><th>Delta</th></tr></thead>
+              <tbody id="pfa-gamesBody"><tr><td colspan="9" class="pfa-empty">No archive loaded.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pfa-card">
+          <div class="pfa-card-head">
+            <h3>Seed pairs &amp; nonce continuity</h3>
+            <span class="pfa-muted">commitment SHA-256(serverSeed) = serverSeedHash · gaps, duplicates and out-of-order replays</span>
+          </div>
+          <div class="pfa-table-wrap">
+            <table class="pfa-table" aria-label="Seed pair continuity">
+              <thead><tr><th>Server seed hash</th><th>Client seed</th><th>Commitment</th><th>Nonce range</th><th>Bets</th><th>Gaps / missing</th><th>Duplicates</th><th>Mismatches</th><th>Status</th></tr></thead>
+              <tbody id="pfa-pairsBody"><tr><td colspan="9" class="pfa-empty">No seed pairs yet.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pfa-chains" id="pfa-chainsWrap" hidden>
+            <h4>Crash hash chains</h4>
+            <div class="pfa-table-wrap">
+              <table class="pfa-table" aria-label="Crash hash chain continuity">
+                <thead><tr><th>Chain</th><th>Salt</th><th>Rounds</th><th>Continuity</th><th>Outcome mismatches</th><th>Payout mismatches</th><th>Status</th></tr></thead>
+                <tbody id="pfa-chainsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="pfa-card">
+          <div class="pfa-card-head">
+            <h3>Bet &amp; discrepancy ledger</h3>
+            <span class="pfa-muted">click any row for the full forensic trace</span>
+          </div>
+          <div class="pfa-ledger-bar">
+            <input type="search" id="pfa-ledgerSearch" class="pfa-input pfa-search" placeholder="Search id, nonce, outcome, seed hash…" aria-label="Search bets">
+            <div class="pfa-pills" id="pfa-filterPills" role="group" aria-label="Quick filters">
+              <button type="button" class="pfa-pill is-active" data-filter="all">All</button>
+              <button type="button" class="pfa-pill" data-filter="anomalies">Anomalies only</button>
+              <button type="button" class="pfa-pill" data-filter="outcome">Outcome mismatch</button>
+              <button type="button" class="pfa-pill" data-filter="payout">Payout mismatch</button>
+              <button type="button" class="pfa-pill" data-filter="seedhash">Seed hash mismatch</button>
+              <button type="button" class="pfa-pill" data-filter="unrevealed">Unrevealed</button>
+            </div>
+            <div class="pfa-ledger-selects">
+              <select id="pfa-gameFilter" class="pfa-select" aria-label="Filter by game"><option value="">All games</option></select>
+              <select id="pfa-pairFilter" class="pfa-select" aria-label="Filter by seed pair"><option value="">All seed pairs</option></select>
+            </div>
+          </div>
+          <p class="pfa-ledger-count" id="pfa-ledgerCount">0 bets</p>
+          <div class="pfa-table-wrap pfa-table-tall">
+            <table class="pfa-table pfa-ledger" aria-label="Bet verification ledger">
+              <thead><tr><th>#</th><th>Game</th><th>Nonce</th><th>Amount</th><th>Recorded outcome</th><th>Computed outcome</th><th>Payout recorded / expected</th><th>Status</th></tr></thead>
+              <tbody id="pfa-ledgerBody"><tr><td colspan="8" class="pfa-empty">No bets loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <button type="button" class="pfa-btn pfa-btn-small pfa-more" id="pfa-ledgerMore" hidden>Show more bets</button>
+        </div>
+
+        <div class="pfa-card pfa-actions-card">
+          <div class="pfa-card-head">
+            <h3>Exports &amp; local persistence</h3>
+            <span class="pfa-muted">everything is generated in this tab</span>
+          </div>
+          <div class="pfa-export-row">
+            <button type="button" class="pfa-btn pfa-btn-primary" id="pfa-exportCert">Audit certificate JSON</button>
+            <button type="button" class="pfa-btn" id="pfa-exportCsv">Full verification CSV</button>
+            <button type="button" class="pfa-btn" id="pfa-exportAnom">Anomalies-only CSV</button>
+            <button type="button" class="pfa-btn" id="pfa-printBtn">Print forensic report</button>
+          </div>
+          <p class="pfa-muted pfa-export-note">The certificate and print report include seed hashes, nonces and flagged rows but <b>never raw server seeds</b>. CSV exports stay on your machine; file SHA-256 digests travel with the certificate so the audited archive can be identified later.</p>
+          <div class="pfa-idb-row">
+            <label class="pfa-switch"><input type="checkbox" id="pfa-idbToggle" checked><span class="pfa-switch-track" aria-hidden="true"></span><span>Auto-save this audit in IndexedDB (local only, max 25,000 bets)</span></label>
+            <button type="button" class="pfa-btn pfa-btn-small pfa-btn-danger" id="pfa-wipeBtn">Wipe saved data</button>
+          </div>
+          <p class="pfa-idb-status" id="pfa-idbStatus" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- ---------- SCANNER PANEL ---------- -->
+      <div class="pfa-panel" id="pfa-scanPanel" role="tabpanel" aria-labelledby="pfa-tabScan" hidden>
+        <div class="pfa-card">
+          <div class="pfa-card-head">
+            <h3>Manual seed-pair bulk range scanner</h3>
+            <span class="pfa-muted">up to 100,000 nonces · no archive file needed</span>
+          </div>
+          <form class="pfa-scan-form" id="pfa-scanForm" autocomplete="off">
+            <div class="pfa-field pfa-field-wide">
+              <label for="pfa-scanSeed">Server seed <span>(hex or any string)</span></label>
+              <input type="text" class="pfa-input pfa-mono" id="pfa-scanSeed" placeholder="revealed serverSeed" spellcheck="false">
+            </div>
+            <div class="pfa-field">
+              <label for="pfa-scanHash">Server seed hash <span>(optional commitment)</span></label>
+              <input type="text" class="pfa-input pfa-mono" id="pfa-scanHash" placeholder="serverSeedHashed" spellcheck="false">
+            </div>
+            <div class="pfa-field">
+              <label for="pfa-scanClient">Client seed</label>
+              <input type="text" class="pfa-input pfa-mono" id="pfa-scanClient" placeholder="clientSeed" spellcheck="false">
+            </div>
+            <div class="pfa-field">
+              <label for="pfa-scanStart">Start nonce</label>
+              <input type="number" class="pfa-input" id="pfa-scanStart" value="1" min="0" step="1">
+            </div>
+            <div class="pfa-field">
+              <label for="pfa-scanEnd">End nonce</label>
+              <input type="number" class="pfa-input" id="pfa-scanEnd" value="10000" min="0" step="1">
+            </div>
+            <div class="pfa-field">
+              <label for="pfa-scanGame">Game</label>
+              <select class="pfa-select" id="pfa-scanGame">
+                <option value="dice">Dice</option>
+                <option value="limbo">Limbo</option>
+                <option value="plinko">Plinko</option>
+                <option value="mines">Mines</option>
+                <option value="keno">Keno</option>
+                <option value="wheel">Wheel</option>
+              </select>
+            </div>
+            <div class="pfa-scan-params" id="pfa-scanParams"></div>
+            <div class="pfa-scan-run-row">
+              <button type="submit" class="pfa-btn pfa-btn-primary" id="pfa-scanRun">Scan &amp; verify range</button>
+              <span class="pfa-muted" id="pfa-scanStatus" aria-live="polite">Max 100,000 nonces per run. Floats are tested with chi-square, KS, runs and autocorrelation; outcomes are compared with the game's theoretical distribution.</span>
+            </div>
+          </form>
+        </div>
+        <div class="pfa-verdict" id="pfa-scanVerdict" data-state="empty">
+          <div class="pfa-verdict-icon" aria-hidden="true">◇</div>
+          <div class="pfa-verdict-copy"><h2>No range scanned yet</h2><p>Paste a revealed server seed and client seed, pick a game and scan up to 100,000 nonces.</p></div>
+        </div>
+        <div class="pfa-kpis" id="pfa-scanKpis" aria-label="Scanner results"></div>
+        <div class="pfa-chart-grid">
+          <figure class="pfa-card pfa-chart-card">
+            <figcaption><b>Float distribution</b><span>20 bins from the scanned nonces</span></figcaption>
+            <div class="pfa-svg-wrap" id="pfa-scanHist"></div>
+          </figure>
+          <figure class="pfa-card pfa-chart-card">
+            <figcaption><b>Outcome distribution</b><span>observed vs theoretical probability</span></figcaption>
+            <div class="pfa-table-wrap pfa-table-short"><table class="pfa-table"><thead><tr><th>Outcome</th><th>Count</th><th>Observed</th><th>Theoretical</th></tr></thead><tbody id="pfa-scanDistBody"><tr><td colspan="4" class="pfa-empty">Run a scan to see the distribution.</td></tr></tbody></table></div>
+          </figure>
+        </div>
+        <div class="pfa-card">
+          <div class="pfa-card-head"><h3>First outcomes &amp; test details</h3><span class="pfa-muted" id="pfa-scanStats">—</span></div>
+          <div class="pfa-table-wrap pfa-table-short"><table class="pfa-table"><thead><tr><th>Nonce</th><th>Float</th><th>Outcome</th><th>Multiplier</th></tr></thead><tbody id="pfa-scanSampleBody"><tr><td colspan="4" class="pfa-empty">No scan yet.</td></tr></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= METHOD ================= -->
+  <section class="pfa-method" id="pfa-method">
+    <div class="pfa-wrap">
+      <p class="pfa-eyebrow">Methodology</p>
+      <h2>How the audit works — and what it can prove</h2>
+      <div class="pfa-method-grid">
+        <article class="pfa-card">
+          <h3>Layer 1 — cryptographic integrity</h3>
+          <p>Every revealed epoch is checked with <code>SHA-256(serverSeed) === serverSeedHash</code>. For each bet the auditor recomputes the Stake cursor-v2 byte stream:</p>
+          <pre class="pfa-code">bytes(r) = HMAC-SHA256(key = serverSeed,
+           msg = "&lt;clientSeed&gt;:&lt;nonce&gt;:&lt;r&gt;")
+float    = b0/256 + b1/256² + b2/256³ + b3/256⁴
+r        = 0,1,2… (new 32-byte block every 8 floats)</pre>
+          <p>Floats are translated with the published game rules: Dice <code>floor(float×10001)/100</code>; Limbo <code>max(1, floor((1e8/(float×1e8))×0.99×100)/100)</code>; Plinko left/right per row; Mines 24-float Fisher-Yates over 25 tiles; Keno 10 draws from 1–40 (2 HMAC rounds); Wheel <code>floor(float×segments)</code>; Crash salted HMAC over a reverse SHA-256 chain.</p>
+          <p>Commitment, nonce sequence, duplicate nonces, missing nonces, out-of-order replays and chain breaks are all tracked per seed pair or chain.</p>
+        </article>
+        <article class="pfa-card">
+          <h3>Layer 2 — payout &amp; house edge</h3>
+          <p>For every outcome-verified bet the expected multiplier is recomputed: Dice <code>(1−edge)×100/winChance</code>, Limbo target, Plinko / Keno / Wheel published tables, Mines <code>round2((1−edge)×C(25,gems)/C(25−mines,gems))</code>, Crash cashout. Expected payout is <code>round8(amount × multiplier)</code>.</p>
+          <p>A recorded payout differing from the expected payout by more than <code>1e-6</code> is flagged <b>Payout Mismatch</b>. The auditor sums the unexplained shortfall and overpayment across flagged bets and shows the net delta. Bets that already failed a commitment or outcome check are not double-counted as payout mismatches.</p>
+          <h3 class="pfa-mt">Seed-pair range scanner</h3>
+          <p>The scanner tab runs the same generator over any nonce range up to 100,000, checks the commitment, and tests the resulting floats and outcome distribution — even when no bet archive exists.</p>
+        </article>
+        <article class="pfa-card">
+          <h3>Layer 3 — statistical RNG &amp; variance</h3>
+          <p><b>Chi-square:</b> <code>Σ(O−E)²/E</code> over 10 and 20 equal bins of <code>[0,1)</code>, df = bins−1, exact p-value from the regularized upper incomplete gamma.</p>
+          <p><b>Kolmogorov-Smirnov:</b> two-sided D statistic on the empirical CDF with the Kolmogorov asymptotic p-value (finite-sample correction).</p>
+          <p><b>Runs test:</b> Wald-Wolfowitz above/below 0.5, z-statistic and two-tailed normal p-value.</p>
+          <p><b>Lag-1 autocorrelation:</b> Pearson r on consecutive floats, t-statistic with df = n−2, two-tailed p from the incomplete beta.</p>
+          <p><b>RTP variance:</b> for each verified bet the exact multiplier mean μ and variance σ² are derived from its game parameters. The portfolio Z-score is <code>(returned − Σ amount·μ) / √Σ amount²·σ²</code> with a two-tailed normal p-value and a "Normal variance" / "Statistical anomaly" verdict at p = 0.01.</p>
+        </article>
+      </div>
+      <div class="pfa-caveats">
+        <b>Honest caveats.</b>
+        <ul>
+          <li>Fairness tests are evidence, not proof. At α = 0.05 a fair RNG fails about 1 in 20 tests; running several tests across several games multiplies false positives. Read the p-values, not just a badge.</li>
+          <li>An outcome match proves the result follows from the revealed seeds and nonce. The commitment check proves those seeds match what was published beforehand. Neither proves the operator chose the seed honestly before you played.</li>
+          <li>Archive schemas vary between venues and versions. Game mapping is versioned (<code>stake-cursor-v2</code>); unrecognized columns open the mapper, and unsupported games such as slots are counted, never guessed.</li>
+          <li>BC.Game-style crash chains differ between operators. The documented generic chain uses HMAC-SHA256(salt, hash) and survives chain verification; a 52-bit HMAC-SHA512 variant is selectable in the engine for BC.Game-style exports.</li>
+          <li>Raw server seeds are used only in this tab and are excluded from the certificate, CSV exports and print report. Client seeds are included for reproducibility; rotate any seed you consider sensitive.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= EXPORT GUIDE ================= -->
+  <section class="pfa-guide" id="pfa-export-guide">
+    <div class="pfa-wrap">
+      <p class="pfa-eyebrow">Export guide</p>
+      <h2>How to export your Stake / BC.Game bet archive</h2>
+      <ol class="pfa-guide-steps">
+        <li><b>Download your bet archive.</b><span>On Stake open your profile → bet history / transactions and use the archive export for the date range you want. On BC.Game export the crash or game history the same way. Save the <code>.json</code>, <code>.json.gz</code>, <code>.csv</code> or <code>.zip</code> file; nothing is uploaded when you drop it here.</span></li>
+        <li><b>Reveal and attach your seed fields.</b><span>Open the fairness panel and rotate your seed pair so the previous <code>serverSeed</code> is revealed and its <code>serverSeedHashed</code> commitment is visible. Make sure each bet row carries <code>serverSeed</code>, <code>serverSeedHashed</code>, <code>clientSeed</code>, <code>nonce</code>, <code>amount</code>, <code>payout</code>, <code>payoutMultiplier</code> and game state. Unrevealed seeds cannot be verified and are labelled.</span></li>
+        <li><b>Check the game state fields.</b><span>Dice needs <code>roll</code>, <code>threshold</code> and <code>over</code>; Limbo needs <code>result</code> and <code>targetMultiplier</code>; Plinko needs <code>rows</code>, <code>risk</code> and <code>bucket</code>; Mines needs <code>mines</code>, <code>gems</code>, <code>picks</code> and <code>minePositions</code>; Keno needs <code>risk</code>, <code>picks</code> and <code>drawn</code>; Wheel needs <code>segments</code>, <code>risk</code> and <code>segment</code>; crash chain rows need <code>hash</code>, <code>prevHash</code>, <code>salt</code>, <code>crashPoint</code> and <code>cashout</code>.</span></li>
+        <li><b>Drop the file into the auditor.</b><span>Multiple archives can be dropped together; GZ and ZIP containers are unpacked in the tab, UTF-8 with or without BOM is handled, and exact duplicate bets across files are skipped and counted.</span></li>
+        <li><b>Let the local worker recompute everything.</b><span>The Web Worker rechecks each seed commitment, recomputes every HMAC-SHA256 outcome and every payout, audits nonce continuity and runs the RNG statistics. Nothing is sent over the network — watch the header counter stay at 0.</span></li>
+        <li><b>Export the audit certificate or print the report.</b><span>Download the certificate JSON, the full verification CSV or the anomalies-only CSV, or print the forensic report. Certificates exclude raw server seeds and include the archive file SHA-256 digests.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="pfa-faq" id="pfa-faq">
+    <div class="pfa-wrap">
+      <p class="pfa-eyebrow">FAQ</p>
+      <h2>Provably fair archive audit questions</h2>
+      <div class="pfa-faq-grid">
+        <details class="pfa-faq-item" open><summary>Is this provably fair archive auditor really free and private?</summary><p>Yes. The page is a static bundle with no backend. A Content-Security-Policy with <code>connect-src 'none'</code> blocks network requests, and <code>fetch</code>, XHR, <code>sendBeacon</code>, WebSocket and EventSource are wrapped before the app loads so you can watch the live counter stay at 0 bytes uploaded and 0 net calls. Your seeds and bet archive never leave the tab.</p></details>
+        <details class="pfa-faq-item"><summary>Which casino bet archives and formats are supported?</summary><p>Stake Originals bet archives as <code>.json</code> or <code>.json.gz</code> (top-level fields plus <code>data.state</code>), BC.Game-style crash hash chains (reverse SHA-256 chain plus salted HMAC), and generic CSV, JSON or JSONL exports from Roobet, Rainbet, Rollbit, Shuffle, Primedice and similar sites. Unrecognized columns open an interactive field mapper. ZIP and GZIP containers are unpacked locally.</p></details>
+        <details class="pfa-faq-item"><summary>What does 100% verified actually prove?</summary><p>It proves that every recomputed outcome and payout follows from the revealed server seed, client seed, nonce and game parameters, and that SHA-256 of the server seed equals the published commitment. It does not prove the operator generated the seed honestly before you played, that your account statement is complete, or that a statistically unusual session was caused by manipulation.</p></details>
+        <details class="pfa-faq-item"><summary>How do I export my Stake bet archive with seeds?</summary><p>In Stake open the bet history or transactions page, choose the date range and export the bet archive. Then open Fairness, rotate your seed pair so the server seed is revealed, and make sure your archive includes <code>serverSeed</code>, <code>serverSeedHashed</code>, <code>clientSeed</code>, <code>nonce</code>, <code>amount</code>, <code>payout</code>, <code>payoutMultiplier</code> and game state. Drop the <code>.json</code> or <code>.json.gz</code> file here.</p></details>
+        <details class="pfa-faq-item"><summary>How does the BC.Game crash hash chain check work?</summary><p>Each crash round publishes a hash. Rounds are generated from a secret seed where hash(n) equals SHA-256 of the previous hash, and published newest first. The auditor checks that SHA-256(prevHash) equals the current round hash for every round, then recomputes the crash point from HMAC-SHA256(salt, hash) using the documented survival curve and compares it with the recorded multiplier and payout.</p></details>
+        <details class="pfa-faq-item"><summary>My archive has bets but no server seed or nonce. What can I do?</summary><p>Those bets are labelled Unrevealed Seed and excluded from verification until the operator rotates the seed and publishes it. You can still audit the RNG and game outcomes with the seed-pair range scanner tab by pasting a revealed <code>serverSeed</code>, <code>clientSeed</code>, nonce range and game parameters to test up to 100,000 nonces without any archive file.</p></details>
+        <details class="pfa-faq-item"><summary>Which games are recomputed exactly?</summary><p>Stake-style Dice, Limbo, Plinko with 8 to 16 rows and low, medium or high risk, Mines with 1 to 24 mines using a 25 tile Fisher-Yates shuffle, Keno drawing 10 numbers from 1 to 40 with classic, low, medium and high pay tables, Wheel with 10 to 50 segments, and Crash or Slide using salted HMAC crash points. Slot games are labelled Unsupported Game instead of being guessed.</p></details>
+        <details class="pfa-faq-item"><summary>Does a chi-square p-value below 0.05 prove the casino cheated?</summary><p>No. A fair RNG fails a 5 percent test about one time in twenty, and running several tests on several games multiplies false positives. The auditor reports exact p-values and effect sizes rather than pass or fail so you can judge evidence. Statistics describe the sample; cryptographic mismatches are the hard evidence of tampering.</p></details>
+        <details class="pfa-faq-item"><summary>How many bets can the auditor process locally?</summary><p>The manual seed-pair scanner is capped at 100,000 nonces per run. Archive audits use a pure-JS Web Worker with a cached HMAC midstate and process about 100,000 mixed-game bets per second on a typical laptop, so 100,000 bets finish in roughly one second and larger archives stream through the parser without uploading anything. IndexedDB auto-save is skipped above 25,000 bets to stay within browser storage quotas.</p></details>
+        <details class="pfa-faq-item"><summary>Can I share the audit certificate without leaking my seeds?</summary><p>Yes. The certificate JSON deliberately includes only the server seed hash commitment, client seed, nonces, computed outcomes, p-values and flagged bets. Raw server seeds are excluded from every export and from the printable forensic report. File SHA-256 digests let anyone confirm which archive was audited without seeing its contents.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= PRINT SHEET ================= -->
+<section class="pfa-print-sheet" id="pfa-printSheet" aria-label="Printable forensic audit report"></section>
+
+<!-- ================= MODALS ================= -->
+<div class="pfa-modal" id="pfa-betModal" role="dialog" aria-modal="true" aria-labelledby="pfa-betModalTitle" hidden>
+  <div class="pfa-modal-backdrop" data-close="pfa-betModal"></div>
+  <div class="pfa-modal-dialog">
+    <div class="pfa-modal-head">
+      <h3 id="pfa-betModalTitle">Bet forensic trace</h3>
+      <button type="button" class="pfa-modal-close" id="pfa-betModalClose" aria-label="Close forensic trace">×</button>
+    </div>
+    <div class="pfa-modal-body" id="pfa-betModalBody"></div>
+  </div>
+</div>
+
+<div class="pfa-modal" id="pfa-mapModal" role="dialog" aria-modal="true" aria-labelledby="pfa-mapModalTitle" hidden>
+  <div class="pfa-modal-backdrop" data-close="pfa-mapModal"></div>
+  <div class="pfa-modal-dialog pfa-modal-narrow">
+    <div class="pfa-modal-head">
+      <h3 id="pfa-mapModalTitle">Map your columns</h3>
+      <button type="button" class="pfa-modal-close" id="pfa-mapModalClose" aria-label="Close column mapper">×</button>
+    </div>
+    <div class="pfa-modal-body" id="pfa-mapBody"></div>
+  </div>
+</div>
+
+<div class="pfa-tooltip" id="pfa-tooltip" role="tooltip" hidden></div>
+<div class="pfa-toast" id="pfa-toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="archive.js"></script>
+<script src="crypto.js"></script>
+<script src="parsers.js"></script>
+<script src="engine.js"></script>
+<script src="sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

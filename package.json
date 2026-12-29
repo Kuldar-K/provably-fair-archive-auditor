@@ -1,0 +1,34 @@
+{
+  "name": "provably-fair-archive-auditor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Provably Fair Archive Auditor — 100% client-side, zero-upload verification of 100,000-bet Stake Originals, BC.Game crash hash-chain and generic CSV/JSON archives. Pure-JS SHA-256 / HMAC-SHA256 / HMAC-SHA512 in a Web Worker, three-layer cryptographic + payout + statistical audit, forensic modal, certificate JSON, CSVs and printable report.",
+  "license": "MIT",
+  "author": "Kuldar-K",
+  "homepage": "https://cryptogambling.best/tools/provably-fair-archive-auditor/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kuldar-K/provably-fair-archive-auditor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Kuldar-K/provably-fair-archive-auditor/issues"
+  },
+  "keywords": [
+    "provably-fair",
+    "stake",
+    "bc-game",
+    "bet-archive",
+    "hmac-sha256",
+    "chi-square",
+    "kolmogorov-smirnov",
+    "runs-test",
+    "web-worker",
+    "indexeddb",
+    "local-first",
+    "zero-dependencies"
+  ],
+  "scripts": {
+    "test": "node test/run-all.mjs",
+    "serve": "python3 -m http.server 8797 --bind 127.0.0.1 --directory dist"
+  }
+}
