@@ -1,8 +1,13 @@
 # Provably Fair Archive Auditor
 
+**100% browser-local · 0 bytes uploaded · MIT** — a free provably fair bet-archive auditor that recomputes every HMAC-SHA256 outcome and payout inside your browser tab. No account, no server, no analytics.
+
 **Live tool:** https://cryptogambling.best/tools/provably-fair-archive-auditor/  
 **MIT source:** https://github.com/Kuldar-K/provably-fair-archive-auditor  
-**Companion Python CLI:** https://github.com/Kuldar-K/provably-fair-verifier
+**Companion Python CLI:** https://github.com/Kuldar-K/provably-fair-verifier  
+**▶ 90-second walkthrough:** https://www.youtube.com/watch?v=LBf3Z4laGJk
+
+[![Provably Fair Archive Auditor — 90-second walkthrough (YouTube)](https://i.ytimg.com/vi/LBf3Z4laGJk/hqdefault.jpg)](https://www.youtube.com/watch?v=LBf3Z4laGJk)
 
 **100% client-side, zero-upload verification of 100,000-bet Stake Originals, BC.Game crash hash-chain and generic CSV/JSON bet archives.** Drop an archive; every seed commitment, HMAC-SHA256 outcome and payout is recomputed in your browser with pure-JS crypto in a Web Worker, then graded with chi-square, Kolmogorov-Smirnov, runs, autocorrelation and an RTP variance Z-score. Export a cryptographic audit certificate, verification CSVs, or a printable forensic report — **0 bytes uploaded, 0 net calls**.
 
